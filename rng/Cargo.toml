@@ -16,9 +16,11 @@ documentation = "https://docs.rs/uuid"
 repository = "https://github.com/uuid-rs/uuid"
 license = "Apache-2.0 OR MIT"
 
-# Forces a dependency on `getrandom`
+[features]
+js = ["getrandom", "getrandom/wasm_js"]
+
 [dependencies.getrandom]
-version = "0.4"
+version = "0.4.3"
 optional = true
 
 [dependencies.rand]

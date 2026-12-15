@@ -1,14 +1,9 @@
 //! Implementation details for the `uuid` crate.
 //!
-//! This crate is not meant to be used directly. It
-//! allows `wasm32-unknown-unknown` users who aren't
-//! in a JS-enabled runtime to configure a source of
-//! randomness via `getrandom`:
-//!
-//! ```toml
-//! [dependencies.uuid]
-//! features = ["v4", "rng-getrandom"]
-//! ```
+//! This crate is not meant to be used directly. Its only purpose is to show a `uuid`-specific compilation error
+//! on `wasm` targets when no source of randomness is configured.
+
+#![no_std]
 
 #[doc(hidden)]
 pub mod __private {
