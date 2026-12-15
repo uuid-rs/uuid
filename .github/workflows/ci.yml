@@ -139,12 +139,10 @@ jobs:
         run: cargo check --target wasm32-unknown-unknown --features "$VERSION_FEATURES $DEP_FEATURES js"
 
       - name: rng-getrandom
-        env:
         working-directory: ./tests/wasm32-getrandom-test
         run: wasm-pack test --node
 
       - name: rng-rand
-        env:
         working-directory: ./tests/wasm32-getrandom-test
         run: wasm-pack test --node -- --features "rand"
 
