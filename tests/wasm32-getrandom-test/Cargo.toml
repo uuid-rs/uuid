@@ -8,11 +8,7 @@ rand = ["uuid/rng-rand"]
 
 [dependencies.uuid]
 path = "../../"
-features = ["v4", "rng-getrandom"]
-
-[dependencies.getrandom]
-version = "0.4"
-features = ["wasm_js"]
+features = ["v4", "js", "rng-getrandom"]
 
 [dependencies.wasm-bindgen]
 version = "0.2"

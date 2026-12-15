@@ -103,11 +103,10 @@
 //!   `serde`.
 //! * `arbitrary` - adds an `Arbitrary` trait implementation to `Uuid` for
 //!   fuzzing.
-//! * `fast-rng` - uses a faster algorithm for generating random UUIDs when available.
-//!   This feature requires more dependencies to compile, but is just as suitable for
-//!   UUIDs as the default algorithm.
-//! * `rng-rand` - forces `rand` as the backend for randomness.
-//! * `rng-getrandom` - forces `getrandom` as the backend for randomness.
+//!   This feature requires more dependencies to compile, and is not guaranteed
+//! * `rng-rand` - forces `rand` as the backend for randomness using `rand::ThreadLocalRng`.
+//! * `rng-getrandom` - forces `getrandom` as the backend for randomness using its configured backend.
+//!   This feature takes precedence over `rng-rand`.
 //! * `bytemuck` - adds a `Pod` trait implementation to `Uuid` for byte manipulation
 //!
 //! # Unstable features
