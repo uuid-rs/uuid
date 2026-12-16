@@ -152,12 +152,13 @@ const fn try_parse(input: &'_ [u8]) -> Result<[u8; 16], InvalidUuid<'_>> {
         // - `{UUID}` for braced UUIDs
         // - `urn:uuid:UUID` for URNs
         // - `UUID` for a regular hyphenated UUID
-        (36, s) | (38, [b'{', s @ .., b'}']) => parse_hyphenated(s),
+        (36, s) => parse_hyphenated(s),
+        (38, [b'{', .., b'}']) => parse_braced(input),
         (45, s) => {
-            let (prefix, s) = s.split_at(9);
+            let (prefix, _) = s.split_at(9);
 
             if prefix.eq_ignore_ascii_case(b"urn:uuid:") {
-                parse_hyphenated(s)
+                parse_urn(input)
             } else {
                 Err(InvalidUuid(input, RequestedUuid::Any))
             }
@@ -171,20 +172,24 @@ const fn try_parse(input: &'_ [u8]) -> Result<[u8; 16], InvalidUuid<'_>> {
 #[allow(dead_code)]
 pub(crate) const fn parse_braced(input: &'_ [u8]) -> Result<[u8; 16], InvalidUuid<'_>> {
     if let (38, [b'{', s @ .., b'}']) = (input.len(), input) {
-        parse_hyphenated(s)
-    } else {
-        Err(InvalidUuid(input, RequestedUuid::Braced))
+        if let Ok(bytes) = parse_hyphenated(s) {
+            return Ok(bytes);
+        }
     }
+
+    Err(InvalidUuid(input, RequestedUuid::Braced))
 }
 
 #[inline]
 #[allow(dead_code)]
 pub(crate) const fn parse_urn(input: &'_ [u8]) -> Result<[u8; 16], InvalidUuid<'_>> {
     if input.len() == 45 && input.split_at(9).0.eq_ignore_ascii_case(b"urn:uuid:") {
-        parse_hyphenated(input.split_at(9).1)
-    } else {
-        Err(InvalidUuid(input, RequestedUuid::Urn))
+        if let Ok(bytes) = parse_hyphenated(input.split_at(9).1) {
+            return Ok(bytes);
+        }
     }
+
+    Err(InvalidUuid(input, RequestedUuid::Urn))
 }
 
 #[inline]
@@ -613,6 +618,49 @@ mod tests {
                 index: 1
             })),
             Braced::from_str("{{550e8400-e29b-41d4-a716-446655440000}}")
+        );
+        assert_eq!(
+            Err(Error(ErrorKind::ParseChar {
+                character: 'G',
+                index: 36
+            })),
+            Braced::from_str("{550e8400-e29b-41d4-a716-44665544000G}")
+        );
+        assert_eq!(
+            Err(Error(ErrorKind::ParseChar {
+                character: 'G',
+                index: 44
+            })),
+            Urn::from_str("urn:uuid:550e8400-e29b-41d4-a716-44665544000G")
+        );
+
+        assert_eq!(
+            Uuid::parse_str("{550e8400-e29b-41d4-a716-44665544000G}"),
+            Err(Error(ErrorKind::ParseChar {
+                character: 'G',
+                index: 36,
+            }))
+        );
+        assert_eq!(
+            Uuid::parse_str("{550e8400_e29b-41d4-a716-446655440000}"),
+            Err(Error(ErrorKind::ParseChar {
+                character: '_',
+                index: 9,
+            }))
+        );
+        assert_eq!(
+            Uuid::parse_str("urn:uuid:550e8400-e29b-41d4-a716-44665544000G"),
+            Err(Error(ErrorKind::ParseChar {
+                character: 'G',
+                index: 44,
+            }))
+        );
+        assert_eq!(
+            Uuid::parse_str("URN:UUID:G50e8400-e29b-41d4-a716-446655440000"),
+            Err(Error(ErrorKind::ParseChar {
+                character: 'G',
+                index: 9,
+            }))
         );
 
         // Unicode
