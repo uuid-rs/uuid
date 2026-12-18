@@ -205,3 +205,85 @@ impl fmt::Display for Error {
 }
 
 impl crate::std::error::Error for Error {}
+
+#[cfg(test)]
+mod tests {
+    use crate::{
+        fmt::{Braced, Urn},
+        std::{str::FromStr, string::ToString},
+        Uuid,
+    };
+
+    #[test]
+    fn test_error_display_group_lengths() {
+        let cases = [
+            (
+                "67e5504-10b1-426f-9247-bb680e5fe0c8",
+                "invalid group length in group 0: expected 8, found 7",
+            ),
+            (
+                "67e55044-10b-426f-9247-bb680e5fe0c8",
+                "invalid group length in group 1: expected 4, found 3",
+            ),
+            (
+                "67e55044-10b1-426-9247-bb680e5fe0c8",
+                "invalid group length in group 2: expected 4, found 3",
+            ),
+            (
+                "67e55044-10b1-426f-924-bb680e5fe0c8",
+                "invalid group length in group 3: expected 4, found 3",
+            ),
+            (
+                "67e55044-10b1-426f-9247-bb680e5fe0c",
+                "invalid group length in group 4: expected 12, found 11",
+            ),
+            (
+                "67e55044-10b1-426f-9247-bb680e5fe0c8a",
+                "invalid group length in group 4: expected 12, found 13",
+            ),
+        ];
+
+        for (input, expected) in cases {
+            let err = Uuid::parse_str(input).unwrap_err();
+            assert_eq!(err.to_string(), expected, "input: {input}");
+        }
+    }
+
+    #[test]
+    fn test_error_display_boundaries() {
+        assert_eq!(
+            Braced::from_str("{67e55044-10b1-426f-9247-bb680e5fe0c8!")
+                .unwrap_err()
+                .to_string(),
+            "invalid character: found `!` at 37"
+        );
+        assert_eq!(
+            Braced::from_str("67e55044-10b1-426f-9247-bb680e5fe0c8}")
+                .unwrap_err()
+                .to_string(),
+            "invalid character: found `6` at 0"
+        );
+        assert_eq!(
+            Urn::from_str("urn:uuid:").unwrap_err().to_string(),
+            "invalid group count: expected 5, found 1"
+        );
+        assert_eq!(
+            Uuid::parse_str("67e55044-10b1-426f-9247-bb680e5fe0c8123456789")
+                .unwrap_err()
+                .to_string(),
+            "invalid group length in group 4: expected 12, found 21"
+        );
+        assert_eq!(
+            Uuid::parse_str("urn:uuid:67e55044-10b1-426f-9247-bb680e5fe0c8a")
+                .unwrap_err()
+                .to_string(),
+            "invalid length: found 46"
+        );
+        assert_eq!(
+            Uuid::try_parse_ascii(b"67e55044-10b1-426f-9247-bb680e5f\xff0c8")
+                .unwrap_err()
+                .to_string(),
+            "failed to parse a UUID"
+        );
+    }
+}
