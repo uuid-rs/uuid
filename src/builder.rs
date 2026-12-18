@@ -876,3 +876,23 @@ impl Builder {
         Builder::from_sorted_gregorian_timestamp(ticks, counter, node_id)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::std::string::ToString;
+
+    #[test]
+    fn test_from_slice_invalid_length() {
+        for len in [0, 15, 17] {
+            let bytes = vec![0u8; len];
+            let expected = format!("invalid length: expected 16 bytes, found {len}");
+
+            assert_eq!(Uuid::from_slice(&bytes).unwrap_err().to_string(), expected);
+            assert_eq!(
+                Uuid::from_slice_le(&bytes).unwrap_err().to_string(),
+                expected
+            );
+        }
+    }
+}
