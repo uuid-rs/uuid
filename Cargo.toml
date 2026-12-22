@@ -22,7 +22,7 @@ keywords = [
 license = "Apache-2.0 OR MIT"
 name = "uuid"
 repository = "https://github.com/uuid-rs/uuid"
-version = "1.29.3"
+version = "1.30.0"
 rust-version = "1.89.0"
 
 [package.metadata.docs.rs]
@@ -131,7 +131,7 @@ default-features = false
 # Private
 [target.'cfg(all(target_family = "wasm", any(target_os = "unknown", target_os = "none")))'.dependencies.uuid-rng-internal-lib]
 package = "uuid-rng-internal"
-version = "1.29.3"
+version = "1.30.0"
 path = "rng"
 optional = true
 

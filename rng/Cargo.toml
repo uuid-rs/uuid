@@ -1,6 +1,6 @@
 [package]
 name = "uuid-rng-internal"
-version = "1.29.3"
+version = "1.30.0"
 edition = "2021"
 authors = [
     "uuid-rs contributors"
