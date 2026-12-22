@@ -99,15 +99,14 @@
 //!
 //! Other crate features can also be useful beyond the version support:
 //!
+//! * `js` - adds platform support for WebAssembly targets using JavaScript interop.
 //! * `serde` - adds the ability to serialize and deserialize a UUID using
 //!   `serde`.
 //! * `arbitrary` - adds an `Arbitrary` trait implementation to `Uuid` for
 //!   fuzzing.
-//! * `fast-rng` - uses a faster algorithm for generating random UUIDs when available.
-//!   This feature requires more dependencies to compile, but is just as suitable for
-//!   UUIDs as the default algorithm.
-//! * `rng-rand` - forces `rand` as the backend for randomness.
-//! * `rng-getrandom` - forces `getrandom` as the backend for randomness.
+//! * `rng-rand` - forces `rand` as the backend for randomness using `rand::ThreadLocalRng`.
+//! * `rng-getrandom` - forces `getrandom` as the backend for randomness using its configured backend.
+//!   This feature takes precedence over `rng-rand`.
 //! * `bytemuck` - adds a `Pod` trait implementation to `Uuid` for byte manipulation
 //!
 //! # Unstable features

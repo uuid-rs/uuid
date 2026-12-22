@@ -139,14 +139,10 @@ jobs:
         run: cargo check --target wasm32-unknown-unknown --features "$VERSION_FEATURES $DEP_FEATURES js"
 
       - name: rng-getrandom
-        env:
-          RUSTFLAGS: '--cfg getrandom_backend="wasm_js"'
         working-directory: ./tests/wasm32-getrandom-test
         run: wasm-pack test --node
 
       - name: rng-rand
-        env:
-          RUSTFLAGS: '--cfg getrandom_backend="wasm_js"'
         working-directory: ./tests/wasm32-getrandom-test
         run: wasm-pack test --node -- --features "rand"
 
@@ -247,7 +243,7 @@ jobs:
         run: cargo +nightly build -Z avoid-dev-deps --target thumbv6m-none-eabi --no-default-features
 
       - name: Version features
-        run: cargo +nightly build -Z avoid-dev-deps --target thumbv6m-none-eabi --no-default-features --features "v1 v3 v5 v6 serde"
+        run: cargo +nightly build -Z avoid-dev-deps --target thumbv6m-none-eabi --no-default-features --features "js v1 v3 v5 v6 serde"
 
   nodeps:
     name: Build / No deps

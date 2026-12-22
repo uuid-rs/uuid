@@ -60,14 +60,19 @@ v6 = []
 v7 = ["rng"]
 v8 = []
 
-js = ["dep:wasm-bindgen", "dep:js-sys"]
+# Use browser APIs for RNG and time
+js = ["dep:wasm-bindgen", "dep:js-sys", "dep:uuid-rng-internal-lib", "uuid-rng-internal-lib/js"]
 
 serde = ["dep:serde_core"]
 
+# Enable RNG using a platform-specific implementation
 rng = ["dep:getrandom"]
-rng-getrandom = ["rng", "dep:getrandom", "uuid-rng-internal-lib", "uuid-rng-internal-lib/getrandom"]
-rng-rand = ["rng", "dep:rand", "uuid-rng-internal-lib", "uuid-rng-internal-lib/rand"]
-fast-rng = ["rng", "dep:rand"]
+# Force RNG from `getrandom`, which is usually a thin wrapper over the platform
+# This feature takes precedence over `rng-rand` and `js`
+rng-getrandom = ["rng", "dep:getrandom", "dep:uuid-rng-internal-lib", "uuid-rng-internal-lib/getrandom"]
+# Force RNG from `rand`, using its `ThreadLocalRng`
+# This feature takes precedence over `js`
+rng-rand = ["rng", "dep:rand", "dep:uuid-rng-internal-lib", "uuid-rng-internal-lib/rand"]
 
 sha1 = ["dep:sha1_smol"]
 md5 = ["dep:md-5"]
@@ -76,6 +81,8 @@ md5 = ["dep:md-5"]
 macro-diagnostics = []
 # Deprecated; use the `uuid` feature of `borsh`
 borsh = ["dep:borsh", "dep:borsh-derive"]
+# Deprecated; use `rng-rand`
+fast-rng = ["rng-rand"]
 
 # Public: Used in trait impls on `Uuid`
 [dependencies.bytemuck]
@@ -121,20 +128,16 @@ optional = true
 version = "1"
 default-features = false
 
-# NOTE: `getrandom` will throw a compiler error for the following target configuration when `wasm_js` is not enabled:
-# all(target_family = "wasm", any(target_os = "unknown", target_os = "none"))
-
 # Private
-# (Formally public)
-[target.'cfg(not(all(target_family = "wasm", any(target_os = "unknown", target_os = "none"))))'.dependencies.getrandom]
-version = "0.4"
-optional = true
-
 [target.'cfg(all(target_family = "wasm", any(target_os = "unknown", target_os = "none")))'.dependencies.uuid-rng-internal-lib]
-# Work-around lack of support for both `dep:x` and `x/` in MSRV
 package = "uuid-rng-internal"
 version = "1.29.3"
 path = "rng"
+optional = true
+
+# Private
+[target.'cfg(not(all(target_family = "wasm", any(target_os = "unknown", target_os = "none"))))'.dependencies.getrandom]
+version = "0.4"
 optional = true
 
 # Private
