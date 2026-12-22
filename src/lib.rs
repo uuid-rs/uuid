@@ -38,7 +38,7 @@
 //!
 //! ```toml
 //! [dependencies.uuid]
-//! version = "1.29.3"
+//! version = "1.30.0"
 //! # Lets you generate random UUIDs
 //! features = [
 //!     "v4",
@@ -135,7 +135,7 @@
 //!
 //! ```toml
 //! [dependencies.uuid]
-//! version = "1.29.3"
+//! version = "1.30.0"
 //! features = [
 //!     "v4",
 //!     "v7",
@@ -150,7 +150,7 @@
 //!
 //! ```toml
 //! [dependencies.uuid]
-//! version = "1.29.3"
+//! version = "1.30.0"
 //! default-features = false
 //! ```
 //!
