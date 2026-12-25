@@ -154,10 +154,8 @@ const fn try_parse(input: &'_ [u8]) -> Result<[u8; 16], InvalidUuid<'_>> {
         // - `UUID` for a regular hyphenated UUID
         (36, s) | (38, [b'{', s @ .., b'}']) => parse_hyphenated(s),
         (45, s) => {
-            let (prefix, s) = s.split_at(9);
-
-            if prefix.eq_ignore_ascii_case(b"urn:uuid:") {
-                parse_hyphenated(s)
+            if has_urn_prefix(s) {
+                parse_hyphenated(s.split_at(9).1)
             } else {
                 Err(InvalidUuid(input, RequestedUuid::Any))
             }
@@ -165,6 +163,17 @@ const fn try_parse(input: &'_ [u8]) -> Result<[u8; 16], InvalidUuid<'_>> {
         // Any other shaped input is immediately invalid
         _ => Err(InvalidUuid(input, RequestedUuid::Any)),
     }
+}
+
+#[inline(always)]
+const fn has_urn_prefix(s: &[u8]) -> bool {
+    const URN_MASK: u64 = u64::from_le_bytes([0x20, 0x20, 0x20, 0x00, 0x20, 0x20, 0x20, 0x20]);
+    const URN_PREFIX: u64 = u64::from_le_bytes(*b"urn:uuid");
+
+    s.len() >= 9
+        && (u64::from_le_bytes([s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7]]) | URN_MASK)
+            == URN_PREFIX
+        && s[8] == b':'
 }
 
 #[inline]
@@ -180,7 +189,7 @@ pub(crate) const fn parse_braced(input: &'_ [u8]) -> Result<[u8; 16], InvalidUui
 #[inline]
 #[allow(dead_code)]
 pub(crate) const fn parse_urn(input: &'_ [u8]) -> Result<[u8; 16], InvalidUuid<'_>> {
-    if input.len() == 45 && input.split_at(9).0.eq_ignore_ascii_case(b"urn:uuid:") {
+    if input.len() == 45 && has_urn_prefix(input) {
         parse_hyphenated(input.split_at(9).1)
     } else {
         Err(InvalidUuid(input, RequestedUuid::Urn))
@@ -249,30 +258,14 @@ pub(crate) const fn parse_hyphenated(s: &'_ [u8]) -> Result<[u8; 16], InvalidUui
         _ => return Err(InvalidUuid(s, RequestedUuid::Hyphenated)),
     }
 
-    // Gather the hex characters, skipping the four hyphens, so they're
-    // contiguous for the decoder.
-    let mut hex = [0u8; 32];
-    let mut i = 0;
-    while i < 8 {
-        hex[i] = s[i];
-        i += 1;
-    }
-    while i < 12 {
-        hex[i] = s[i + 1];
-        i += 1;
-    }
-    while i < 16 {
-        hex[i] = s[i + 2];
-        i += 1;
-    }
-    while i < 20 {
-        hex[i] = s[i + 3];
-        i += 1;
-    }
-    while i < 32 {
-        hex[i] = s[i + 4];
-        i += 1;
-    }
+    // Gather the 32 hex characters, skipping the four hyphens, in a single
+    // literal so LLVM can pack them directly into vector registers without
+    // spilling through a stack buffer (avoiding store-to-load forwarding stalls).
+    let hex = [
+        s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[9], s[10], s[11], s[12], s[14], s[15],
+        s[16], s[17], s[19], s[20], s[21], s[22], s[24], s[25], s[26], s[27], s[28], s[29], s[30],
+        s[31], s[32], s[33], s[34], s[35],
+    ];
 
     match decode_hex32(&hex) {
         Some(buf) => Ok(buf),
@@ -282,7 +275,7 @@ pub(crate) const fn parse_hyphenated(s: &'_ [u8]) -> Result<[u8; 16], InvalidUui
 
 /// Decodes 32 hexadecimal ASCII characters into 16 bytes, returning `None` if
 /// any character is not a valid hexadecimal digit.
-#[inline]
+#[inline(always)]
 const fn decode_hex32(hex: &[u8; 32]) -> Option<[u8; 16]> {
     let mut nibbles = [0u8; 32];
     let mut bad = 0u8;
@@ -699,5 +692,107 @@ mod tests {
     #[test]
     fn test_try_parse_ascii_non_utf8() {
         assert!(Uuid::try_parse_ascii(b"67e55044-10b1-426f-9247-bb680e5\0e0c8").is_err());
+    }
+
+    #[test]
+    fn test_has_urn_prefix_exhaustive() {
+        let base = *b"urn:uuid:67e55044-10b1-426f-9247-bb680e5fe0c8";
+        assert!(has_urn_prefix(&base));
+        assert!(!has_urn_prefix(b"urn:uuid"));
+
+        for pos in 0..9 {
+            for b in 0u8..=255 {
+                let mut buf = base;
+                buf[pos] = b;
+                let expected = buf[..9].eq_ignore_ascii_case(b"urn:uuid:");
+                assert_eq!(
+                    has_urn_prefix(&buf),
+                    expected,
+                    "mismatch at pos={pos}, byte={b:#04x}"
+                );
+                assert_eq!(
+                    Uuid::try_parse_ascii(&buf).is_ok(),
+                    expected,
+                    "try_parse_ascii mismatch at pos={pos}, byte={b:#04x}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_parse_hyphenated_all_bytes_every_position() {
+        let base = *b"67e55044-10b1-426f-9247-bb680e5fe0c8";
+        let expected_base = Uuid::try_parse_ascii(&base).unwrap().into_bytes();
+
+        let mut hex_idx = 0usize;
+        for pos in 0..36 {
+            if pos == 8 || pos == 13 || pos == 18 || pos == 23 {
+                for b in 0u8..=255 {
+                    let mut buf = base;
+                    buf[pos] = b;
+                    assert_eq!(Uuid::try_parse_ascii(&buf).is_ok(), b == b'-');
+                }
+                continue;
+            }
+
+            let byte_idx = hex_idx / 2;
+            let is_high = hex_idx & 1 == 0;
+            for b in 0u8..=255 {
+                let mut buf = base;
+                buf[pos] = b;
+                let nibble = match b {
+                    b'0'..=b'9' => Some(b - b'0'),
+                    b'a'..=b'f' => Some(b - b'a' + 10),
+                    b'A'..=b'F' => Some(b - b'A' + 10),
+                    _ => None,
+                };
+                match nibble {
+                    Some(n) => {
+                        let mut want = expected_base;
+                        want[byte_idx] = if is_high {
+                            (n << 4) | (want[byte_idx] & 0x0f)
+                        } else {
+                            (want[byte_idx] & 0xf0) | n
+                        };
+                        assert_eq!(
+                            Uuid::try_parse_ascii(&buf).unwrap().into_bytes(),
+                            want,
+                            "wrong value at pos={pos}, byte={b:#04x}"
+                        );
+                    }
+                    None => {
+                        assert!(
+                            Uuid::try_parse_ascii(&buf).is_err(),
+                            "accepted invalid byte at pos={pos}, byte={b:#04x}"
+                        );
+                    }
+                }
+            }
+            hex_idx += 1;
+        }
+    }
+
+    #[test]
+    fn test_const_parse_formats() {
+        const SIMPLE: Uuid = match Uuid::try_parse("67e5504410b1426f9247bb680e5fe0c8") {
+            Ok(u) => u,
+            Err(_) => panic!("valid simple uuid"),
+        };
+        const HYPHEN: Uuid = match Uuid::try_parse("67e55044-10b1-426f-9247-bb680e5fe0c8") {
+            Ok(u) => u,
+            Err(_) => panic!("valid hyphenated uuid"),
+        };
+        const BRACED: Uuid = match Uuid::try_parse("{67e55044-10b1-426f-9247-bb680e5fe0c8}") {
+            Ok(u) => u,
+            Err(_) => panic!("valid braced uuid"),
+        };
+        const URN: Uuid = match Uuid::try_parse("Urn:UuId:67e55044-10b1-426f-9247-bb680e5fe0c8") {
+            Ok(u) => u,
+            Err(_) => panic!("valid urn uuid"),
+        };
+
+        assert_eq!(SIMPLE, HYPHEN);
+        assert_eq!(HYPHEN, BRACED);
+        assert_eq!(BRACED, URN);
     }
 }
