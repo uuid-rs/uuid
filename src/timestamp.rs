@@ -370,7 +370,23 @@ fn now() -> u128 {
 
     let now = now().unwrap_throw();
 
-    (now * 1_000_000.0) as u128
+    millis_f64_to_nanos(now)
+}
+
+#[cfg(any(
+    test,
+    all(
+        feature = "std",
+        feature = "js",
+        all(target_family = "wasm", any(target_os = "unknown", target_os = "none"))
+    )
+))]
+fn millis_f64_to_nanos(millis: f64) -> u128 {
+    // Convert to integer milliseconds before scaling to nanoseconds:
+    // `Date.now()` returns integer milliseconds (up to 8.64e15 < 2^53),
+    // which fits exactly in `f64`, whereas `millis * 1_000_000.0` exceeds
+    // 53 bits of significand precision and rounds across millisecond boundaries.
+    (millis as u64 as u128) * 1_000_000
 }
 
 #[cfg(all(
@@ -1515,7 +1531,7 @@ pub mod context {
     }
 }
 
-#[cfg(all(test, any(feature = "v1", feature = "v6")))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -1663,6 +1679,61 @@ mod tests {
 
         let ts = Timestamp::from_unix_time(u64::MAX - 1, u32::MAX, 0, 0);
         assert_eq!((u64::MAX, u32::MAX - 1_000_000_000), ts.to_unix());
+    }
+
+    #[test]
+    #[cfg_attr(
+        all(target_family = "wasm", any(target_os = "unknown", target_os = "none")),
+        wasm_bindgen_test
+    )]
+    fn millis_f64_to_nanos_precision() {
+        // Consecutive modern Unix millisecond timestamps must convert exactly without
+        // f64 rounding shifting them backwards across a millisecond boundary
+        let base_ms: u64 = 1_798_208_750_000;
+        for offset in 0..16u64 {
+            let ms = base_ms + offset;
+            let nanos = millis_f64_to_nanos(ms as f64);
+
+            assert_eq!(ms as u128 * 1_000_000, nanos, "ms={ms}");
+            assert_eq!(
+                (ms / 1_000, ((ms % 1_000) * 1_000_000) as u32),
+                nanos_to_parts(nanos),
+                "ms={ms}"
+            );
+        }
+
+        // Exact integer boundary timestamps (including max v7 48-bit ms, ECMAScript Date max, and 2^53)
+        for ms in [0u64, 1, (1u64 << 48) - 1, 8_640_000_000_000_000, 1u64 << 53] {
+            let nanos = millis_f64_to_nanos(ms as f64);
+
+            assert_eq!(ms as u128 * 1_000_000, nanos, "ms={ms}");
+        }
+
+        // Negative, NaN, and infinite values saturate without panicking
+        assert_eq!(0, millis_f64_to_nanos(-0.0));
+        assert_eq!(0, millis_f64_to_nanos(-1_000.0));
+        assert_eq!(0, millis_f64_to_nanos(f64::NEG_INFINITY));
+        assert_eq!(0, millis_f64_to_nanos(f64::NAN));
+        assert_eq!(
+            u64::MAX as u128 * 1_000_000,
+            millis_f64_to_nanos(f64::INFINITY)
+        );
+    }
+
+    #[cfg(all(
+        feature = "std",
+        feature = "js",
+        all(target_family = "wasm", any(target_os = "unknown", target_os = "none"))
+    ))]
+    #[test]
+    #[cfg_attr(
+        all(target_family = "wasm", any(target_os = "unknown", target_os = "none")),
+        wasm_bindgen_test
+    )]
+    fn js_now_is_millisecond_aligned() {
+        let (_, subsec_nanos) = Timestamp::now(crate::NoContext).to_unix();
+
+        assert_eq!(0, subsec_nanos % 1_000_000);
     }
 
     #[cfg(all(test, feature = "std", not(miri)))]
