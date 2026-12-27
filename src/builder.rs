@@ -784,12 +784,8 @@ impl Builder {
 
     /// Specifies the variant of the UUID.
     pub fn set_variant(&mut self, v: Variant) -> &mut Self {
-        *self = Builder(self.0).with_variant(v);
-        self
-    }
-
-    /// Specifies the variant of the UUID.
-    pub const fn with_variant(mut self, v: Variant) -> Self {
+        // Through `&mut`, one byte is rewritten in place; this measured shorter and faster
+        // than masking the integer.
         let byte = (self.0).0[8];
 
         (self.0).0[8] = match v {
@@ -802,17 +798,46 @@ impl Builder {
         self
     }
 
+    /// Specifies the variant of the UUID.
+    pub const fn with_variant(self, v: Variant) -> Self {
+        // The bits of byte 8 to clear and to set, by Variant discriminant: NCS is the
+        // lowest byte and Future the highest; `set_variant` spells them out as a match.
+        const CLEAR: u32 = 0xe0_e0_c0_80;
+        const SET: u32 = 0xe0_c0_80_00;
+        // Where byte 8 sits in the native-endian integer, so no byte swap is needed.
+        const SHIFT: u32 =
+            u128::from_ne_bytes([0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]).trailing_zeros();
+
+        let n = (v as u32) * 8;
+        let clear = ((CLEAR >> n) as u8 as u128) << SHIFT;
+        let set = ((SET >> n) as u8 as u128) << SHIFT;
+
+        let value = u128::from_ne_bytes(*self.0.as_bytes());
+        let value = (value & !clear) | set;
+
+        Builder(Uuid::from_bytes(value.to_ne_bytes()))
+    }
+
     /// Specifies the version number of the UUID.
     pub fn set_version(&mut self, v: Version) -> &mut Self {
-        *self = Builder(self.0).with_version(v);
+        // Through `&mut`, one byte is rewritten in place; this measured shorter and faster
+        // than masking the integer.
+        (self.0).0[6] = ((self.0).0[6] & 0x0f) | ((v as u8) << 4);
+
         self
     }
 
     /// Specifies the version number of the UUID.
-    pub const fn with_version(mut self, v: Version) -> Self {
-        (self.0).0[6] = ((self.0).0[6] & 0x0f) | ((v as u8) << 4);
+    pub const fn with_version(self, v: Version) -> Self {
+        // The version is the high nibble of byte 6.
+        // Where byte 6 sits in the native-endian integer, so no byte swap is needed.
+        const SHIFT: u32 =
+            u128::from_ne_bytes([0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]).trailing_zeros();
 
-        self
+        let value = u128::from_ne_bytes(*self.0.as_bytes());
+        let value = (value & !(0xf0 << SHIFT)) | ((v as u128) << (SHIFT + 4));
+
+        Builder(Uuid::from_bytes(value.to_ne_bytes()))
     }
 
     /// Get a reference to the underlying [`Uuid`].
@@ -874,5 +899,114 @@ impl Builder {
         node_id: &[u8; 6],
     ) -> Self {
         Builder::from_sorted_gregorian_timestamp(ticks, counter, node_id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[cfg(all(target_family = "wasm", any(target_os = "unknown", target_os = "none")))]
+    use wasm_bindgen_test::*;
+
+    const VERSIONS: [Version; 10] = [
+        Version::Nil,
+        Version::Mac,
+        Version::Dce,
+        Version::Md5,
+        Version::Random,
+        Version::Sha1,
+        Version::SortMac,
+        Version::SortRand,
+        Version::Custom,
+        Version::Max,
+    ];
+    const VARIANTS: [Variant; 4] = [
+        Variant::NCS,
+        Variant::RFC4122,
+        Variant::Microsoft,
+        Variant::Future,
+    ];
+    const PATTERNS: [[u8; 16]; 3] = [
+        [0x00; 16],
+        [0xff; 16],
+        [
+            0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd,
+            0xee, 0xff,
+        ],
+    ];
+
+    fn expected_version(bytes: [u8; 16], version: Version) -> [u8; 16] {
+        let mut expected = bytes;
+        expected[6] = (expected[6] & 0x0f) | ((version as u8) << 4);
+        expected
+    }
+
+    fn expected_variant(bytes: [u8; 16], variant: Variant) -> [u8; 16] {
+        let mut expected = bytes;
+        expected[8] = match variant {
+            Variant::NCS => expected[8] & 0x7f,
+            Variant::RFC4122 => (expected[8] & 0x3f) | 0x80,
+            Variant::Microsoft => (expected[8] & 0x1f) | 0xc0,
+            Variant::Future => expected[8] | 0xe0,
+        };
+        expected
+    }
+
+    #[test]
+    #[cfg_attr(
+        all(target_family = "wasm", any(target_os = "unknown", target_os = "none")),
+        wasm_bindgen_test
+    )]
+    fn test_builder_version_and_variant() {
+        for bytes in PATTERNS {
+            for version in VERSIONS {
+                let expected = expected_version(bytes, version);
+
+                let actual = Builder::from_bytes(bytes).with_version(version).into_uuid();
+                assert_eq!(actual.into_bytes(), expected);
+
+                let mut builder = Builder::from_bytes(bytes);
+                builder.set_version(version);
+                assert_eq!(builder.into_uuid().into_bytes(), expected);
+            }
+
+            for variant in VARIANTS {
+                let expected = expected_variant(bytes, variant);
+
+                let actual = Builder::from_bytes(bytes).with_variant(variant).into_uuid();
+                assert_eq!(actual.into_bytes(), expected);
+
+                let mut builder = Builder::from_bytes(bytes);
+                builder.set_variant(variant);
+                assert_eq!(builder.into_uuid().into_bytes(), expected);
+            }
+
+            for version in VERSIONS {
+                for variant in VARIANTS {
+                    let expected = expected_variant(expected_version(bytes, version), variant);
+
+                    let actual = Builder::from_bytes(bytes)
+                        .with_version(version)
+                        .with_variant(variant)
+                        .into_uuid();
+                    assert_eq!(actual.into_bytes(), expected);
+
+                    let actual = Builder::from_bytes(bytes)
+                        .with_variant(variant)
+                        .with_version(version)
+                        .into_uuid();
+                    assert_eq!(actual.into_bytes(), expected);
+
+                    let mut builder = Builder::from_bytes(bytes);
+                    builder.set_version(version).set_variant(variant);
+                    assert_eq!(builder.into_uuid().into_bytes(), expected);
+
+                    let mut builder = Builder::from_bytes(bytes);
+                    builder.set_variant(variant).set_version(version);
+                    assert_eq!(builder.into_uuid().into_bytes(), expected);
+                }
+            }
+        }
     }
 }
