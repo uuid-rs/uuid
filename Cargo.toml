@@ -197,6 +197,10 @@ version = "1"
 version = "0.20"
 
 [[bench]]
+name = "gungraun_builder"
+harness = false
+
+[[bench]]
 name = "gungraun_format_str"
 harness = false
 
