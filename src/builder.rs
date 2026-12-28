@@ -562,9 +562,11 @@ impl Builder {
 
     /// Creates a `Builder` for a version 7 UUID using the supplied Unix timestamp and counter bytes.
     ///
-    /// This method will set the variant field within the counter bytes without attempting to shift
-    /// the data around it. Callers using the counter as a monotonic value should be careful not to
-    /// store significant data in the 2 least significant bits of the 3rd byte.
+    /// This method will set the version and variant fields within the counter bytes without
+    /// attempting to shift the data around them. Callers using the counter as a monotonic value
+    /// should be careful not to store significant data in the 4 most significant bits of the 1st
+    /// byte, which are replaced by the version (7), or in the 2 most significant bits of the 3rd
+    /// byte, which are replaced by the variant.
     ///
     /// # Examples
     ///
