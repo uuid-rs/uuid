@@ -4,6 +4,7 @@ Contributing to Uuid
 
 Thank you for your interest in contributing to the Uuid Project!
 
+* [AI](#ai)
 * [Feature Requests](#feature-requests)
 * [Bug Reports](#bug-reports)
 * [Pull Requests](#pull-requests)
@@ -17,6 +18,11 @@ For any questions, please make a post on [Discussions] or [users.rust-lang.org][
 > All contributors need to follow our [Code of Conduct].
 
 [Code of Conduct]: CODE_OF_CONDUCT.md
+
+# AI
+[AI]: #ai
+
+Please see our AI policy in `AI_POLICY.md` before contributing to `uuid` with AI.
 
 # Feature Requests
 [Feature Requests]: #feature-requests
