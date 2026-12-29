@@ -1,66 +1,71 @@
-#![feature(test)]
-extern crate test;
+#[cfg(not(any(target_arch = "wasm32", miri)))]
+mod bench {
+    use std::io::Write;
 
-use std::io::Write;
-use test::Bencher;
-use uuid::Uuid;
+    use criterion::{criterion_group, Criterion};
+    use uuid::Uuid;
 
-#[bench]
-fn hyphenated(b: &mut Bencher) {
-    let uuid = Uuid::parse_str("F9168C5E-CEB2-4faa-B6BF-329BF39FA1E4").unwrap();
-    b.iter(|| {
-        let mut buffer = [0_u8; 36];
-        write!(&mut buffer as &mut [_], "{:x}", uuid.hyphenated()).unwrap();
-        buffer
-    });
+    fn format_str(c: &mut Criterion) {
+        let uuid = Uuid::parse_str("F9168C5E-CEB2-4faa-B6BF-329BF39FA1E4").unwrap();
+
+        let mut group = c.benchmark_group("format_str");
+
+        group.bench_function("hyphenated", |b| {
+            b.iter(|| {
+                let mut buffer = [0_u8; 36];
+                write!(&mut buffer as &mut [_], "{:x}", uuid.hyphenated()).unwrap();
+                buffer
+            })
+        });
+
+        group.bench_function("simple", |b| {
+            b.iter(|| {
+                let mut buffer = [0_u8; 32];
+                write!(&mut buffer as &mut [_], "{:x}", uuid.simple()).unwrap();
+                buffer
+            })
+        });
+
+        group.bench_function("urn", |b| {
+            b.iter(|| {
+                let mut buffer = [0_u8; 36 + 9];
+                write!(&mut buffer as &mut [_], "{:x}", uuid.urn()).unwrap();
+                buffer
+            })
+        });
+
+        group.bench_function("encode_hyphen", |b| {
+            b.iter(|| {
+                let mut buffer = [0_u8; 36];
+                uuid.hyphenated().encode_lower(&mut buffer);
+                buffer
+            })
+        });
+
+        group.bench_function("encode_simple", |b| {
+            b.iter(|| {
+                let mut buffer = [0_u8; 32];
+                uuid.simple().encode_lower(&mut buffer);
+                buffer
+            })
+        });
+
+        group.bench_function("encode_urn", |b| {
+            b.iter(|| {
+                let mut buffer = [0_u8; 36 + 9];
+                uuid.urn().encode_lower(&mut buffer);
+                buffer
+            })
+        });
+
+        group.finish();
+    }
+
+    criterion_group!(benches, format_str);
 }
 
-#[bench]
-fn simple(b: &mut Bencher) {
-    let uuid = Uuid::parse_str("F9168C5E-CEB2-4faa-B6BF-329BF39FA1E4").unwrap();
-    b.iter(|| {
-        let mut buffer = [0_u8; 32];
-        write!(&mut buffer as &mut [_], "{:x}", uuid.simple()).unwrap();
-        buffer
-    })
-}
+#[cfg(not(any(target_arch = "wasm32", miri)))]
+criterion::criterion_main!(bench::benches);
 
-#[bench]
-fn urn(b: &mut Bencher) {
-    let uuid = Uuid::parse_str("F9168C5E-CEB2-4faa-B6BF-329BF39FA1E4").unwrap();
-    b.iter(|| {
-        let mut buffer = [0_u8; 36 + 9];
-        write!(&mut buffer as &mut [_], "{:x}", uuid.urn()).unwrap();
-        buffer
-    })
-}
-
-#[bench]
-fn encode_hyphen(b: &mut Bencher) {
-    let uuid = Uuid::parse_str("F9168C5E-CEB2-4faa-B6BF-329BF39FA1E4").unwrap();
-    b.iter(|| {
-        let mut buffer = [0_u8; 36];
-        uuid.hyphenated().encode_lower(&mut buffer);
-        buffer
-    });
-}
-
-#[bench]
-fn encode_simple(b: &mut Bencher) {
-    let uuid = Uuid::parse_str("F9168C5E-CEB2-4faa-B6BF-329BF39FA1E4").unwrap();
-    b.iter(|| {
-        let mut buffer = [0_u8; 32];
-        uuid.simple().encode_lower(&mut buffer);
-        buffer
-    })
-}
-
-#[bench]
-fn encode_urn(b: &mut Bencher) {
-    let uuid = Uuid::parse_str("F9168C5E-CEB2-4faa-B6BF-329BF39FA1E4").unwrap();
-    b.iter(|| {
-        let mut buffer = [0_u8; 36 + 9];
-        uuid.urn().encode_lower(&mut buffer);
-        buffer
-    })
-}
+#[cfg(any(target_arch = "wasm32", miri))]
+fn main() {}

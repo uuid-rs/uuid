@@ -193,8 +193,34 @@ version = "1.0.52"
 [dev-dependencies.rustversion]
 version = "1"
 
-[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies.gungraun]
+[target.'cfg(not(any(target_arch = "wasm32", miri)))'.dev-dependencies.criterion]
+version = "0.8"
+default-features = false
+features = ["cargo_bench_support"]
+
+[target.'cfg(not(any(target_arch = "wasm32", miri)))'.dev-dependencies.gungraun]
 version = "0.20"
+
+# There are no benches in the library itself, and the default harness
+# doesn't understand Criterion's command-line arguments
+[lib]
+bench = false
+
+[[bench]]
+name = "format_str"
+harness = false
+
+[[bench]]
+name = "parse_str"
+harness = false
+
+[[bench]]
+name = "v4"
+harness = false
+
+[[bench]]
+name = "v7"
+harness = false
 
 [[bench]]
 name = "gungraun_format_str"
