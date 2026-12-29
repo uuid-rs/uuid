@@ -193,12 +193,12 @@ version = "1.0.52"
 [dev-dependencies.rustversion]
 version = "1"
 
-[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies.criterion]
+[target.'cfg(not(any(target_arch = "wasm32", miri)))'.dev-dependencies.criterion]
 version = "0.8"
 default-features = false
 features = ["cargo_bench_support"]
 
-[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies.gungraun]
+[target.'cfg(not(any(target_arch = "wasm32", miri)))'.dev-dependencies.gungraun]
 version = "0.20"
 
 # There are no benches in the library itself, and the default harness

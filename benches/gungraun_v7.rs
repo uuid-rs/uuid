@@ -1,4 +1,8 @@
-#[cfg(all(not(target_arch = "wasm32"), feature = "v7", feature = "std"))]
+#[cfg(all(
+    not(any(target_arch = "wasm32", miri)),
+    feature = "v7",
+    feature = "std"
+))]
 mod bench {
     use std::hint::black_box;
     use std::time::SystemTime;

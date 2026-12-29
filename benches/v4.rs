@@ -1,4 +1,4 @@
-#[cfg(all(not(target_arch = "wasm32"), feature = "v4"))]
+#[cfg(all(not(any(target_arch = "wasm32", miri)), feature = "v4"))]
 mod bench {
     use criterion::{criterion_group, Criterion};
     use uuid::Uuid;
@@ -14,8 +14,8 @@ mod bench {
     criterion_group!(benches, v4);
 }
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "v4"))]
+#[cfg(all(not(any(target_arch = "wasm32", miri)), feature = "v4"))]
 criterion::criterion_main!(bench::benches);
 
-#[cfg(not(all(not(target_arch = "wasm32"), feature = "v4")))]
+#[cfg(not(all(not(any(target_arch = "wasm32", miri)), feature = "v4")))]
 fn main() {}

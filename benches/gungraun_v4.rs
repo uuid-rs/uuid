@@ -1,4 +1,4 @@
-#[cfg(all(not(target_arch = "wasm32"), feature = "v4"))]
+#[cfg(all(not(any(target_arch = "wasm32", miri)), feature = "v4"))]
 mod bench {
     use std::hint::black_box;
 

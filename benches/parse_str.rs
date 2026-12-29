@@ -1,4 +1,4 @@
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", miri)))]
 mod bench {
     use std::hint::black_box;
 
@@ -43,8 +43,8 @@ mod bench {
     criterion_group!(benches, parse_str);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", miri)))]
 criterion::criterion_main!(bench::benches);
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", miri))]
 fn main() {}
