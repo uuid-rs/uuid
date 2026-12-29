@@ -170,10 +170,7 @@ jobs:
         uses: actions/checkout@8e5e7e5ab8b370d6c329ec480221332ada57f0ab
 
       - name: Install Wasmtime
-        run: curl https://wasmtime.dev/install.sh -sSf | bash
-
-      - name: Add Wasmtime to path
-        run: echo "$HOME/.wasmtime/bin" >> $GITHUB_PATH
+        uses: bytecodealliance/actions/wasmtime/setup@9152e710e9f7182e4c29ad218e4f335a7b203613
 
       - name: Install Rust Toolchain
         run: rustup update nightly && rustup default nightly
