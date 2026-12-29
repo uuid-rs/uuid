@@ -1031,6 +1031,7 @@ mod tests {
         Uuid::parse_str("67e55044-10b1-426f-9247-bb680e5fe0c8").unwrap()
     }
 
+    #[cfg(feature = "std")]
     pub fn some_uuid_v4_2() -> Uuid {
         Uuid::parse_str("c0dd0820-b35a-4c56-bc7d-0f0b04241adb").unwrap()
     }

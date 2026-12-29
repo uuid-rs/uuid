@@ -139,7 +139,7 @@ impl Uuid {
             Ok(bytes) => Ok(Uuid::from_bytes(bytes)),
             // If parsing fails then we don't know exactly what went wrong
             // In this case, we just return a generic error
-            Err(_) => Err(Error(ErrorKind::ParseOther("failed to parse a UUID"))),
+            Err(_) => Err(Error(ErrorKind::ParseOther)),
         }
     }
 }
@@ -147,62 +147,49 @@ impl Uuid {
 const fn try_parse(input: &'_ [u8]) -> Result<[u8; 16], InvalidUuid<'_>> {
     match (input.len(), input) {
         // Inputs of 32 bytes must be a non-hyphenated UUID
-        (32, s) => parse_simple(s, true),
+        (32, s) => map_invalid(parse_simple(s), InvalidUuid(input, RequestedUuid::Any)),
         // Hyphenated UUIDs may be wrapped in various ways:
         // - `{UUID}` for braced UUIDs
         // - `urn:uuid:UUID` for URNs
         // - `UUID` for a regular hyphenated UUID
-        (36, s) | (38, [b'{', s @ .., b'}']) => parse_hyphenated(s),
-        (45, s) => {
-            let (prefix, s) = s.split_at(9);
-
-            if prefix.eq_ignore_ascii_case(b"urn:uuid:") {
-                parse_hyphenated(s)
-            } else {
-                Err(InvalidUuid(input, RequestedUuid::Any))
-            }
-        }
+        (36, s) => map_invalid(parse_hyphenated(s), InvalidUuid(input, RequestedUuid::Any)),
+        (38, _) => map_invalid(parse_braced(input), InvalidUuid(input, RequestedUuid::Any)),
+        (45, _) => map_invalid(parse_urn(input), InvalidUuid(input, RequestedUuid::Any)),
         // Any other shaped input is immediately invalid
         _ => Err(InvalidUuid(input, RequestedUuid::Any)),
     }
 }
 
 #[inline]
-#[allow(dead_code)]
 pub(crate) const fn parse_braced(input: &'_ [u8]) -> Result<[u8; 16], InvalidUuid<'_>> {
     if let (38, [b'{', s @ .., b'}']) = (input.len(), input) {
-        parse_hyphenated(s)
+        map_invalid(
+            parse_hyphenated(s),
+            InvalidUuid(input, RequestedUuid::Braced),
+        )
     } else {
         Err(InvalidUuid(input, RequestedUuid::Braced))
     }
 }
 
 #[inline]
-#[allow(dead_code)]
 pub(crate) const fn parse_urn(input: &'_ [u8]) -> Result<[u8; 16], InvalidUuid<'_>> {
     if input.len() == 45 && input.split_at(9).0.eq_ignore_ascii_case(b"urn:uuid:") {
-        parse_hyphenated(input.split_at(9).1)
+        map_invalid(
+            parse_hyphenated(input.split_at(9).1),
+            InvalidUuid(input, RequestedUuid::Urn),
+        )
     } else {
         Err(InvalidUuid(input, RequestedUuid::Urn))
     }
 }
 
 #[inline]
-pub(crate) const fn parse_simple(
-    s: &'_ [u8],
-    speculative: bool,
-) -> Result<[u8; 16], InvalidUuid<'_>> {
+pub(crate) const fn parse_simple(s: &'_ [u8]) -> Result<[u8; 16], InvalidUuid<'_>> {
     // This length check here removes all other bounds
     // checks in this function
     if s.len() != 32 {
-        return Err(InvalidUuid(
-            s,
-            if speculative {
-                RequestedUuid::Any
-            } else {
-                RequestedUuid::Simple
-            },
-        ));
+        return Err(InvalidUuid(s, RequestedUuid::Simple));
     }
 
     // Copy the hex characters into a fixed-size array so the decoder's
@@ -216,14 +203,7 @@ pub(crate) const fn parse_simple(
 
     match decode_hex32(&hex) {
         Some(buf) => Ok(buf),
-        None => Err(InvalidUuid(
-            s,
-            if speculative {
-                RequestedUuid::Any
-            } else {
-                RequestedUuid::Simple
-            },
-        )),
+        None => Err(InvalidUuid(s, RequestedUuid::Simple)),
     }
 }
 
@@ -277,6 +257,17 @@ pub(crate) const fn parse_hyphenated(s: &'_ [u8]) -> Result<[u8; 16], InvalidUui
     match decode_hex32(&hex) {
         Some(buf) => Ok(buf),
         None => Err(InvalidUuid(s, RequestedUuid::Hyphenated)),
+    }
+}
+
+#[inline]
+const fn map_invalid<'a>(
+    r: Result<[u8; 16], InvalidUuid<'a>>,
+    invalid: InvalidUuid<'a>,
+) -> Result<[u8; 16], InvalidUuid<'a>> {
+    match r {
+        Ok(ok) => Ok(ok),
+        Err(_) => Err(invalid),
     }
 }
 
@@ -510,11 +501,16 @@ mod tests {
 
         assert_eq!(
             Uuid::parse_str("231231212212423424324323477343246663"),
-            Err(Error(ErrorKind::ParseGroupCount { count: 1 }))
+            Err(Error(ErrorKind::ParseLength { len: 36 }))
         );
 
         assert_eq!(
             Uuid::parse_str("{00000000000000000000000000000000}"),
+            Err(Error(ErrorKind::ParseGroupCount { count: 1 }))
+        );
+
+        assert_eq!(
+            Uuid::parse_str("urn:uuid:00000000000000000000000000000000"),
             Err(Error(ErrorKind::ParseGroupCount { count: 1 }))
         );
 
@@ -629,6 +625,14 @@ mod tests {
             Err(Error(ErrorKind::ParseChar {
                 character: 'u',
                 index: 9,
+            }))
+        );
+
+        assert_eq!(
+            Uuid::from_str("urn:uuid:67c78167,01a0-426f-9247-fd561c4ef1f5"),
+            Err(Error(ErrorKind::ParseChar {
+                character: ',',
+                index: 17,
             }))
         );
     }
