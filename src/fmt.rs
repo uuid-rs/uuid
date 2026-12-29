@@ -97,7 +97,7 @@ pub struct Hyphenated(Uuid);
 #[repr(transparent)]
 pub struct Simple(Uuid);
 
-/// Format a [`Uuid`] as a URN string, like
+/// Format a [`Uuid`] as a URN prefixed, hyphenated string, like
 /// `urn:uuid:67e55044-10b1-426f-9247-bb680e5fe0c8`.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[cfg_attr(

@@ -152,7 +152,7 @@ const fn try_parse(input: &'_ [u8]) -> Result<[u8; 16], InvalidUuid<'_>> {
         // - `{UUID}` for braced UUIDs
         // - `urn:uuid:UUID` for URNs
         // - `UUID` for a regular hyphenated UUID
-        (36, s) => parse_hyphenated(s),
+        (36, s) => map_invalid(parse_hyphenated(s), InvalidUuid(input, RequestedUuid::Any)),
         (38, _) => map_invalid(parse_braced(input), InvalidUuid(input, RequestedUuid::Any)),
         (45, _) => map_invalid(parse_urn(input), InvalidUuid(input, RequestedUuid::Any)),
         // Any other shaped input is immediately invalid
@@ -501,11 +501,16 @@ mod tests {
 
         assert_eq!(
             Uuid::parse_str("231231212212423424324323477343246663"),
-            Err(Error(ErrorKind::ParseGroupCount { count: 1 }))
+            Err(Error(ErrorKind::ParseLength { len: 36 }))
         );
 
         assert_eq!(
             Uuid::parse_str("{00000000000000000000000000000000}"),
+            Err(Error(ErrorKind::ParseGroupCount { count: 1 }))
+        );
+
+        assert_eq!(
+            Uuid::parse_str("urn:uuid:00000000000000000000000000000000"),
             Err(Error(ErrorKind::ParseGroupCount { count: 1 }))
         );
 
