@@ -1,5 +1,3 @@
-// Gungraun benchmarks require the `gungraun-runner` binary and Valgrind, which
-// aren't available on wasm32 targets, so the harness is compiled out there.
 #[cfg(not(target_arch = "wasm32"))]
 mod bench {
     use std::hint::black_box;
