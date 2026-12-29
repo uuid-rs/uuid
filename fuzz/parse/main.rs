@@ -62,7 +62,7 @@ pub fn de(input: &[u8]) {
                 if let Some(err) = err.strip_prefix("invalid group length: ") {
                     // in group {group} expected {expected}, found {len}
 
-                    let (group, err) = parse(ac, err, "in group", " expected ");
+                    let (group, err) = parse(ac, err, "in group ", " expected ");
                     let (expected, err) = parse(ac, err, "", ", found ");
                     let (len, _) = parse(ac, err, "", "");
 
