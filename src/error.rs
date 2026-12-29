@@ -29,7 +29,7 @@ pub(crate) enum ErrorKind {
     /// The input has an invalid length.
     ParseLength { len: usize },
     /// Some other parsing error occurred.
-    ParseOther(&'static str),
+    ParseOther,
     /// The UUID is nil.
     Nil,
     /// A system time was invalid.
@@ -176,26 +176,25 @@ impl fmt::Display for Error {
             ErrorKind::ParseChar {
                 character, index, ..
             } => {
-                write!(f, "invalid character: found `{}` at {}", character, index)
+                write!(f, "invalid character: found `{character}` at {index}")
             }
             ErrorKind::ParseByteLength { len } => {
-                write!(f, "invalid length: expected 16 bytes, found {}", len)
+                write!(f, "invalid byte length: expected 16 bytes, found {len}")
             }
+            ErrorKind::ParseLength { len } => write!(f, "invalid length: found {len}"),
             ErrorKind::ParseGroupCount { count } => {
-                write!(f, "invalid group count: expected 5, found {}", count)
+                write!(f, "invalid group count: expected 5, found {count}")
             }
             ErrorKind::ParseGroupLength { group, len, .. } => {
                 let expected = [8, 4, 4, 4, 12][group];
                 write!(
                     f,
-                    "invalid group length in group {}: expected {}, found {}",
-                    group, expected, len
+                    "invalid group length: in group {group} expected {expected}, found {len}",
                 )
             }
+            ErrorKind::ParseOther => f.write_str("failed to parse a UUID"),
             ErrorKind::ParseInvalidUTF8 => write!(f, "non-UTF8 input"),
             ErrorKind::Nil => write!(f, "the UUID is nil"),
-            ErrorKind::ParseLength { len } => write!(f, "invalid length: found {}", len),
-            ErrorKind::ParseOther(e) => f.write_str(e),
             #[cfg(feature = "std")]
             ErrorKind::InvalidSystemTime(e) => {
                 write!(f, "the system timestamp is invalid: {e}")

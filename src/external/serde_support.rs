@@ -1600,7 +1600,7 @@ mod serde_tests {
 
         serde_test::assert_de_tokens_error::<Compact<Uuid>>(
             &[Token::Bytes(b"hello_world")],
-            "UUID parsing failed: invalid length: expected 16 bytes, found 11",
+            "UUID parsing failed: invalid byte length: expected 16 bytes, found 11",
         );
 
         serde_test::assert_de_tokens_error::<Readable<Uuid>>(
