@@ -21,29 +21,34 @@ jobs:
       RUSTDOCFLAGS: "--cfg uuid_unstable"
     strategy:
       matrix:
-        exclude:
-        - os: macos-latest
+        include:
+        # linux
+        - os: ubuntu-latest
           rust_target: x86_64-gnu
-        - os: macos-latest
-          rust_target: x86_64-msvc
+          channel: stable
+        - os: ubuntu-latest
+          rust_target: x86_64-gnu
+          channel: beta
+        - os: ubuntu-latest
+          rust_target: x86_64-gnu
+          channel: nightly
+        # windows
         - os: windows-latest
-          rust_target: aarch64-apple-darwin
-        - os: ubuntu-latest
           rust_target: x86_64-msvc
-        - os: ubuntu-latest
+          channel: stable
+        - os: windows-latest
+          rust_target: x86_64-msvc
+          channel: beta
+        - os: windows-latest
+          rust_target: x86_64-msvc
+          channel: nightly
+        - os: windows-latest
+          rust_target: x86_64-gnu
+          channel: nightly
+        # macos
+        - os: macos-latest
           rust_target: aarch64-apple-darwin
-        channel:
-        - stable
-        - beta
-        - nightly
-        os:
-        - macos-latest
-        - ubuntu-latest
-        - windows-latest
-        rust_target:
-        - x86_64-gnu
-        - x86_64-msvc
-        - aarch64-apple-darwin
+          channel: nightly
 
     steps:
     - name: Checkout repository
