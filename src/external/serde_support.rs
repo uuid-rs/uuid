@@ -233,8 +233,9 @@ impl<'vi, T: UuidDeserialize> de::Visitor<'vi> for UuidBytesVisitor<T> {
         A: de::SeqAccess<'vi>,
     {
         let mut bytes = [0; 16];
-
         let mut i = 16;
+
+        #[allow(clippy::needless_range_loop)]
         for i in 0..i {
             let Some(e) = seq.next_element()? else {
                 // Sequence under 16 bytes
