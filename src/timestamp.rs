@@ -370,7 +370,7 @@ fn now() -> u128 {
 
     let now = now().unwrap_throw();
 
-    (now * 1_000_000.0) as u128
+    (now as u64 as u128) * 1_000_000
 }
 
 #[cfg(all(
