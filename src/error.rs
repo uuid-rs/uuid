@@ -104,16 +104,18 @@ impl<'a> InvalidUuid<'a> {
         let mut hyphen_count = 0;
         let mut group_bounds = [0; 4];
 
-        for (index, character) in input_str[bounds.clone()].char_indices() {
-            match (format, character) {
-                (_, character) if character.is_ascii_hexdigit() => (),
-                (RequestedUuid::Simple, '-') => {
+        // Hex digits and hyphens are ASCII, so the bytes can be checked directly.
+        // Only the first byte that is not one of them is decoded as a character.
+        for (index, byte) in self.0[bounds.clone()].iter().enumerate() {
+            match (format, *byte) {
+                (_, byte) if is_hex_digit(byte) => (),
+                (RequestedUuid::Simple, b'-') => {
                     return Error(ErrorKind::ParseChar {
                         character: '-',
                         index: index + bounds.start,
                     })
                 }
-                (_, '-') => {
+                (_, b'-') => {
                     if format == RequestedUuid::Any {
                         format = RequestedUuid::Hyphenated;
                     }
@@ -125,10 +127,10 @@ impl<'a> InvalidUuid<'a> {
                     hyphen_count += 1;
                 }
                 _ => {
-                    return Error(ErrorKind::ParseChar {
-                        character,
-                        index: index + bounds.start,
-                    })
+                    let index = index + bounds.start;
+                    let character = input_str[index..].chars().next().unwrap();
+
+                    return Error(ErrorKind::ParseChar { character, index });
                 }
             }
         }
@@ -167,6 +169,11 @@ impl<'a> InvalidUuid<'a> {
             })
         }
     }
+}
+
+// The same check as in the parser, which is cheaper than `u8::is_ascii_hexdigit`
+const fn is_hex_digit(byte: u8) -> bool {
+    byte.wrapping_sub(b'0') < 10 || (byte | 0x20).wrapping_sub(b'a') < 6
 }
 
 // NOTE: This impl is part of the public API. Breaking changes to it should be carefully considered
