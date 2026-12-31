@@ -122,7 +122,10 @@ impl Uuid {
 mod tests {
     use super::*;
 
-    use crate::{std::string::ToString, ClockSequence, NoContext, NonNilUuid, Variant, Version};
+    use crate::{
+        std::string::ToString, timestamp::MAX_UNIX_TIMESTAMP_PARTS_MILLIS, ClockSequence,
+        NoContext, NonNilUuid, Variant, Version,
+    };
 
     #[cfg(all(target_family = "wasm", any(target_os = "unknown", target_os = "none")))]
     use wasm_bindgen_test::*;
@@ -350,12 +353,28 @@ mod tests {
         all(target_family = "wasm", any(target_os = "unknown", target_os = "none")),
         wasm_bindgen_test
     )]
-    fn test_new_max() {
-        let ts = Timestamp::from_unix_time(u64::MAX, 0, 0, 0);
-        let uuid = Uuid::new_v7(ts);
+    fn test_new_max_saturating() {
+        for (seconds, subsec_nanos) in [
+            MAX_UNIX_TIMESTAMP_PARTS_MILLIS,
+            (
+                MAX_UNIX_TIMESTAMP_PARTS_MILLIS.0,
+                MAX_UNIX_TIMESTAMP_PARTS_MILLIS.1 + 1_000_000,
+            ),
+            (MAX_UNIX_TIMESTAMP_PARTS_MILLIS.0 + 1, 0),
+            (u64::MAX / 1_000, 0),
+            (u64::MAX, 0),
+            (u64::MAX, u32::MAX),
+        ] {
+            let ts = Timestamp::from_unix_time(seconds, subsec_nanos, 0, 0);
+            let uuid = Uuid::new_v7(ts);
 
-        let decoded_ts = uuid.get_timestamp().unwrap();
+            let decoded_ts = uuid.get_timestamp().unwrap();
 
-        assert_eq!((281474976710, 655000000), decoded_ts.to_unix());
+            assert_eq!(
+                MAX_UNIX_TIMESTAMP_PARTS_MILLIS,
+                decoded_ts.to_unix(),
+                "{seconds}, {subsec_nanos}"
+            );
+        }
     }
 }

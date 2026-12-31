@@ -29,6 +29,23 @@ use crate::Uuid;
 /// (`1582-10-15 00:00:00`) and the Unix epoch (`1970-01-01 00:00:00`).
 pub const UUID_TICKS_BETWEEN_EPOCHS: u64 = 0x01B2_1DD2_1381_4000;
 
+/// The maximum millisecond-precision timestamp that fits in 48 bits.
+pub(crate) const MAX_UNIX_TIMESTAMP_MILLIS: u64 = (1 << 48) - 1;
+
+/// The maximum millisecond-precision timestamp that fits in 48 bits at nanosecond-precision.
+#[cfg(feature = "v7")]
+pub(crate) const MAX_UNIX_TIMESTAMP_NANOS: u128 =
+    (MAX_UNIX_TIMESTAMP_MILLIS as u128) * 1_000_000 + 999_999;
+
+#[cfg(all(test, feature = "v7"))]
+pub(crate) const MAX_UNIX_TIMESTAMP_PARTS_MILLIS: (u64, u32) =
+    (MAX_UNIX_TIMESTAMP_MILLIS / 1_000, 655_000_000);
+#[cfg(all(test, feature = "v7"))]
+pub(crate) const MAX_UNIX_TIMESTAMP_PARTS_NANOS: (u64, u32) = (
+    MAX_UNIX_TIMESTAMP_PARTS_MILLIS.0,
+    MAX_UNIX_TIMESTAMP_PARTS_MILLIS.1 + 999_999,
+);
+
 /// A timestamp that can be encoded into a UUID.
 ///
 /// This type abstracts the specific encoding, so versions 1, 6, and 7
@@ -319,6 +336,12 @@ pub(crate) const fn encode_unix_timestamp_millis(
     millis: u64,
     counter_random_bytes: &[u8; 10],
 ) -> Uuid {
+    let millis = if millis > MAX_UNIX_TIMESTAMP_MILLIS {
+        MAX_UNIX_TIMESTAMP_MILLIS
+    } else {
+        millis
+    };
+
     let millis_high = ((millis >> 16) & 0xFFFF_FFFF) as u32;
     let millis_low = (millis & 0xFFFF) as u16;
 
@@ -776,7 +799,7 @@ pub mod context {
     mod v7_support {
         use super::*;
 
-        use crate::timestamp::parts_to_nanos;
+        use crate::timestamp::{parts_to_nanos, MAX_UNIX_TIMESTAMP_NANOS};
         use core::{cell::Cell, cmp, panic::RefUnwindSafe};
 
         #[cfg(feature = "std")]
@@ -945,9 +968,7 @@ pub mod context {
         impl ReseedingTimestamp {
             #[inline]
             fn saturating_from_unix_nanos(unix_nanos: u128) -> Self {
-                const MAX_UNIX_NANOS: u128 = (u64::MAX as u128) * 1_000_000 + 999_999;
-
-                let unix_nanos = cmp::min(unix_nanos, MAX_UNIX_NANOS);
+                let unix_nanos = cmp::min(unix_nanos, MAX_UNIX_TIMESTAMP_NANOS);
 
                 // Reseed when the millisecond advances
                 let last_seed = (unix_nanos / 1_000_000) as u64;
@@ -1126,8 +1147,13 @@ pub mod context {
             use std::boxed::Box;
 
             use super::*;
-
-            use crate::{Timestamp, Uuid};
+            use crate::{
+                timestamp::{
+                    MAX_UNIX_TIMESTAMP_MILLIS, MAX_UNIX_TIMESTAMP_NANOS,
+                    MAX_UNIX_TIMESTAMP_PARTS_NANOS,
+                },
+                Timestamp, Uuid,
+            };
 
             fn builder(f: impl Fn() -> ContextV7 + 'static) -> Box<dyn Fn() -> ContextV7> {
                 Box::new(f)
@@ -1416,42 +1442,47 @@ pub mod context {
 
             #[test]
             fn reseeding_timestamp_saturating() {
-                const MAX_UNIX_NANOS: u128 = (u64::MAX as u128) * 1_000_000 + 999_999;
-                const MAX_PARTS: (u64, u32) = (u64::MAX / 1_000, 615_999_999);
-
                 // Values at or below the ceiling pass through
-                let below =
-                    ReseedingTimestamp::saturating_from_unix_nanos(MAX_UNIX_NANOS - 1_000_000);
-                assert_eq!(MAX_UNIX_NANOS - 1_000_000, below.unix_nanos);
-                assert_eq!(u64::MAX - 1, below.last_seed);
-                assert_eq!((u64::MAX / 1_000, 614_999_999), below.to_parts());
+                let below = ReseedingTimestamp::saturating_from_unix_nanos(
+                    MAX_UNIX_TIMESTAMP_NANOS - 1_000_000,
+                );
+                assert_eq!(MAX_UNIX_TIMESTAMP_NANOS - 1_000_000, below.unix_nanos);
+                assert_eq!(MAX_UNIX_TIMESTAMP_MILLIS - 1, below.last_seed);
+                assert_eq!(
+                    (MAX_UNIX_TIMESTAMP_MILLIS / 1_000, 654_999_999),
+                    below.to_parts()
+                );
 
                 // Values beyond the ceiling are clamped to it
                 for unix_nanos in [
-                    MAX_UNIX_NANOS,
-                    MAX_UNIX_NANOS + 1,
-                    parts_to_nanos(u64::MAX / 1_000 + 1, 0),
-                    parts_to_nanos(u64::MAX, 999_999_999),
-                    parts_to_nanos(u64::MAX, u32::MAX),
+                    MAX_UNIX_TIMESTAMP_NANOS,
+                    MAX_UNIX_TIMESTAMP_NANOS + 1,
+                    parts_to_nanos(MAX_UNIX_TIMESTAMP_MILLIS / 1_000 + 1, 0),
+                    parts_to_nanos(MAX_UNIX_TIMESTAMP_MILLIS, 999_999_999),
+                    parts_to_nanos(MAX_UNIX_TIMESTAMP_MILLIS, u32::MAX),
                     u128::MAX,
                 ] {
                     let ts = ReseedingTimestamp::saturating_from_unix_nanos(unix_nanos);
 
-                    assert_eq!(MAX_UNIX_NANOS, ts.unix_nanos, "{unix_nanos}");
-                    assert_eq!(u64::MAX, ts.last_seed, "{unix_nanos}");
-                    assert_eq!(MAX_PARTS, ts.to_parts(), "{unix_nanos}");
+                    assert_eq!(MAX_UNIX_TIMESTAMP_NANOS, ts.unix_nanos, "{unix_nanos}");
+                    assert_eq!(MAX_UNIX_TIMESTAMP_MILLIS, ts.last_seed, "{unix_nanos}");
+                    assert_eq!(
+                        MAX_UNIX_TIMESTAMP_PARTS_NANOS,
+                        ts.to_parts(),
+                        "{unix_nanos}"
+                    );
                 }
 
                 // Incrementing at the ceiling stays there instead of wrapping
-                let max = ReseedingTimestamp::saturating_from_unix_nanos(MAX_UNIX_NANOS);
+                let max = ReseedingTimestamp::saturating_from_unix_nanos(MAX_UNIX_TIMESTAMP_NANOS);
                 let incremented = max.increment();
-                assert_eq!(MAX_UNIX_NANOS, incremented.unix_nanos);
-                assert_eq!(u64::MAX, incremented.last_seed);
+                assert_eq!(MAX_UNIX_TIMESTAMP_NANOS, incremented.unix_nanos);
+                assert_eq!(MAX_UNIX_TIMESTAMP_MILLIS, incremented.last_seed);
             }
 
             #[test]
             fn context_saturated_parts() {
-                const MAX_PARTS: (u64, u32) = (u64::MAX / 1_000, 615_999_999);
+                const MAX_PARTS: (u64, u32) = (MAX_UNIX_TIMESTAMP_MILLIS / 1_000, 655_999_999);
 
                 for context in [
                     builder(|| ContextV7::new()),
