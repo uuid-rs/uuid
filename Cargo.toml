@@ -223,6 +223,10 @@ name = "v7"
 harness = false
 
 [[bench]]
+name = "gungraun_builder"
+harness = false
+
+[[bench]]
 name = "gungraun_format_str"
 harness = false
 
